@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Payment Verification - BookHive</title>
+  <!-- Main CSS -->
+  <link rel="stylesheet" href="styles.css">
+  <!-- Tabler Icons -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css">
+  <!-- Supabase JS Client -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+
+  <header></header>
+
+  <main class="container">
+    <!-- 1. Loading State -->
+    <div class="centered-message" id="state-loading">
+      <i class="ti ti-loader-quarter loading"></i>
+      <h2>Verifying Payment</h2>
+      <p style="color: var(--color-text-secondary); margin-top: 12px;">Please wait while we confirm your payment transaction with PayChangu...</p>
+    </div>
+
+    <!-- 2. Success State -->
+    <div class="centered-message" id="state-success" style="display: none;">
+      <i class="ti ti-circle-check success"></i>
+      <h2>Payment Successful!</h2>
+      <p style="color: var(--color-text-secondary); margin-top: 12px; margin-bottom: 32px;" id="success-message">Thank you for your purchase. The transaction has been verified successfully.</p>
+      
+      <div style="display: flex; gap: 16px;">
+        <a href="dashboard.html" class="btn btn-primary">Go to Dashboard</a>
+        <a href="index.html" class="btn btn-secondary">Continue Shopping</a>
+      </div>
+    </div>
+
+    <!-- 3. Error State -->
+    <div class="centered-message" id="state-error" style="display: none;">
+      <i class="ti ti-circle-x error"></i>
+      <h2>Verification Failed</h2>
+      <p style="color: var(--color-text-secondary); margin-top: 12px; margin-bottom: 32px;" id="error-message">We were unable to verify your payment. If you have been charged, please contact support.</p>
+      
+      <div style="display: flex; gap: 16px;">
+        <a href="index.html" class="btn btn-primary">Back to Store</a>
+        <a id="support-wa-btn" href="#" target="_blank" class="btn btn-secondary" style="color: var(--color-success);">
+          <i class="ti ti-brand-whatsapp"></i> Contact Support
+        </a>
+      </div>
+    </div>
+  </main>
+
+  <footer></footer>
+
+  <!-- Common Utilities -->
+  <script src="app.js"></script>
+  <script>
+    // Elements
+    const stateLoading = document.getElementById('state-loading');
+    const stateSuccess = document.getElementById('state-success');
+    const stateError = document.getElementById('state-error');
+    
+    const successMessage = document.getElementById('success-message');
+    const errorMessage = document.getElementById('error-message');
+    const supportWaBtn = document.getElementById('support-wa-btn');
+
+    window.addEventListener('DOMContentLoaded', () => {
+      renderHeaderFooter('home');
+      
+      // Configure WhatsApp support link
+      supportWaBtn.href = `https://wa.me/${OWNER_WHATSAPP.replace('+', '')}?text=Hello%20BookHive%20Support%20I%20have%20an%20issue%20with%20payment%20verification.`;
+
+      // Read query params from URL redirect
+      const urlParams = new URLSearchParams(window.location.search);
+      const status = urlParams.get('status');
+      const txRef = urlParams.get('tx_ref');
+
+      if (!txRef) {
+        showError("Invalid redirect: Transaction reference is missing from request params.");
+        return;
+      }
+
+      if (status === 'failed') {
+        showError(`Payment transaction failed on PayChangu checkout. Reference: ${txRef}`);
+        return;
+      }
+
+      verifyTransaction(txRef);
+    });
+
+    function showSuccess(message) {
+      stateLoading.style.display = 'none';
+      stateError.style.display = 'none';
+      
+      successMessage.textContent = message;
+      stateSuccess.style.display = 'flex';
+    }
+
+    function showError(message) {
+      stateLoading.style.display = 'none';
+      stateSuccess.style.display = 'none';
+      
+      errorMessage.textContent = message;
+      stateError.style.display = 'flex';
+    }
+
+    // Call Supabase Database RPC to complete order
+    async function verifyTransaction(txRef) {
+      try {
+        if (!supabase) throw new Error("Supabase is not initialized.");
+
+        // We call our PostgreSQL RPC 'complete_order' which updates order status to 'completed'
+        // and decrements stock if physical.
+        const { data, error } = await supabase.rpc('complete_order', { ref_id: txRef });
+
+        if (error) throw error;
+        
+        if (data === true) {
+          showSuccess(`Transaction verified successfully! Reference: ${txRef}. You can access your books inside the Dashboard.`);
+        } else {
+          // If no order with that reference was pending
+          // Check if it's already completed in orders table
+          const { data: order, error: orderError } = await supabase
+            .from('orders')
+            .select('status')
+            .eq('payment_reference', txRef)
+            .single();
+
+          if (order && order.status === 'completed') {
+            showSuccess(`Transaction already completed and verified. Reference: ${txRef}`);
+          } else {
+            throw new Error("No matching pending transaction found in database.");
+          }
+        }
+
+      } catch (err) {
+        console.error("Verification error:", err);
+        showError("Payment verification failed: " + err.message);
+      }
+    }
+  </script>
+</body>
+</html>

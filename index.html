@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><base href="https://book-hive.vercel.app/">
+  <title>BookHive - Browse and Sell Books Online</title>
+  <!-- Main CSS Styling -->
+  <link rel="stylesheet" href="styles.css">
+  <!-- Tabler Icons -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css">
+  <!-- Supabase JS Client -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+
+  <header></header>
+
+  <section class="hero">
+    <div class="container">
+      <h1 class="hero-title">Your Gateway to Digital & Physical Reading</h1>
+      <p class="hero-subtitle">Discover amazing books uploaded by writers and local sellers. Start reading instantly with digital versions or order physical print copies.</p>
+      <div style="display: flex; gap: 16px; justify-content: center;">
+        <a href="#browse-section" class="btn btn-primary"><i class="ti ti-search"></i> Browse Books</a>
+        <a href="auth.html?mode=signup&role=seller" class="btn btn-secondary"><i class="ti ti-plus"></i> Sell Your Books</a>
+      </div>
+    </div>
+  </section>
+
+  <main class="container" id="browse-section" style="padding-bottom: 80px;">
+    <!-- Filters and Search -->
+    <div class="filters-bar">
+      <div class="tabs" id="type-tabs">
+        <button class="tab-btn active" data-type="all">All Books</button>
+        <button class="tab-btn" data-type="digital">Digital (PDF/EPUB)</button>
+        <button class="tab-btn" data-type="physical">Physical Books</button>
+      </div>
+
+      <div class="search-wrapper">
+        <i class="ti ti-search"></i>
+        <input type="text" id="search-input" class="form-control" placeholder="Search by title, author...">
+      </div>
+    </div>
+
+    <!-- Error/Notice Alert -->
+    <div id="storefront-alert" style="display: none; padding: 12px 16px; border-radius: var(--radius-md); margin-bottom: 24px; text-align: center; background-color: rgba(244, 63, 94, 0.15); border: 1px solid var(--color-error); color: var(--color-error);"></div>
+
+    <!-- Loading State -->
+    <div id="loading-spinner" style="text-align: center; padding: 60px 0;">
+      <i class="ti ti-loader-quarter" style="font-size: 40px; color: var(--color-primary); display: inline-block; animation: spin 1s linear infinite;"></i>
+      <p style="margin-top: 12px; color: var(--color-text-secondary);">Loading catalog...</p>
+    </div>
+
+    <!-- Books Grid -->
+    <div class="grid" id="books-grid" style="display: none;"></div>
+
+    <!-- Empty State -->
+    <div id="empty-state" style="display: none; text-align: center; padding: 80px 0; border: 1px dashed var(--color-border); border-radius: var(--radius-lg);">
+      <i class="ti ti-book-off" style="font-size: 54px; color: var(--color-text-secondary); margin-bottom: 16px; display: inline-block;"></i>
+      <h3>No books found</h3>
+      <p style="color: var(--color-text-secondary); margin-top: 8px;">Try altering your search query or filter settings.</p>
+    </div>
+  </main>
+
+  <footer></footer>
+
+  <!-- Common Utilities -->
+  <script src="app.js"></script>
+  <script>
+    // State management
+    let booksData = [];
+    let currentFilter = 'all';
+    let searchQuery = '';
+
+    // Elements
+    const booksGrid = document.getElementById('books-grid');
+    const loadingSpinner = document.getElementById('loading-spinner');
+    const emptyState = document.getElementById('empty-state');
+    const searchInput = document.getElementById('search-input');
+    const typeTabs = document.getElementById('type-tabs');
+    const storefrontAlert = document.getElementById('storefront-alert');
+
+    window.addEventListener('DOMContentLoaded', () => {
+      renderHeaderFooter('home');
+      fetchBooks();
+    });
+
+    // Fetch Books from Supabase
+    async function fetchBooks() {
+      try {
+        if (!supabase) {
+          throw new Error("Supabase is not initialized. Please ensure script loaded correctly.");
+        }
+
+        const { data, error } = await supabase
+          .from('books')
+          .select('*')
+          .order('created_at', { ascending: false });
+
+        if (error) throw error;
+
+        booksData = data || [];
+        renderBooks();
+      } catch (err) {
+        console.error("Error retrieving books catalog:", err);
+        storefrontAlert.textContent = "Failed to load catalog: " + err.message;
+        storefrontAlert.style.display = 'block';
+        loadingSpinner.style.display = 'none';
+      }
+    }
+
+    // Filter type tabs listener
+    typeTabs.addEventListener('click', (e) => {
+      if (e.target.classList.contains('tab-btn')) {
+        // Toggle active tabs
+        typeTabs.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+        e.target.classList.add('active');
+        
+        currentFilter = e.target.dataset.type;
+        renderBooks();
+      }
+    });
+
+    // Search input listener
+    searchInput.addEventListener('input', (e) => {
+      searchQuery = e.target.value.toLowerCase().trim();
+      renderBooks();
+    });
+
+    // Render filtered books
+    function renderBooks() {
+      // Filter books
+      const filtered = booksData.filter(book => {
+        // Filter by book type
+        if (currentFilter !== 'all' && book.book_type !== currentFilter) {
+          return false;
+        }
+
+        // Filter by search query
+        if (searchQuery !== '') {
+          const matchTitle = book.title.toLowerCase().includes(searchQuery);
+          const matchAuthor = book.author.toLowerCase().includes(searchQuery);
+          const matchDesc = book.description ? book.description.toLowerCase().includes(searchQuery) : false;
+          return matchTitle || matchAuthor || matchDesc;
+        }
+
+        return true;
+      });
+
+      // Clear existing grid
+      booksGrid.innerHTML = '';
+
+      if (filtered.length === 0) {
+        loadingSpinner.style.display = 'none';
+        booksGrid.style.display = 'none';
+        emptyState.style.display = 'block';
+      } else {
+        emptyState.style.display = 'none';
+        loadingSpinner.style.display = 'none';
+        
+        filtered.forEach(book => {
+          const isDigital = book.book_type === 'digital';
+          const badgeClass = isDigital ? 'badge-digital' : 'badge-physical';
+          const typeLabel = isDigital ? 'Digital' : 'Physical';
+          
+          // Generate a beautiful fallback graphic if cover URL doesn't exist
+          const coverImageTag = book.cover_url 
+            ? `<img src="${book.cover_url}" alt="${book.title}" class="card-img" onerror="this.src='https://via.placeholder.com/300x400/1e293b/ffffff?text=Book+Hive'">`
+            : `<div class="card-img" style="display: flex; flex-direction: column; align-items: center; justify-content: center; background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); text-align: center; padding: 20px; width: 100%; height: 100%;">
+                 <i class="ti ti-book" style="font-size: 48px; color: var(--color-primary); margin-bottom: 8px;"></i>
+                 <span style="font-family: var(--font-headings); font-weight: 700; font-size: 14px; display: block; max-width: 90%; word-break: break-word;">${book.title}</span>
+                 <span style="font-size: 11px; color: var(--color-text-secondary); margin-top: 4px;">by ${book.author}</span>
+               </div>`;
+
+          const bookCard = document.createElement('div');
+          bookCard.className = 'card';
+          bookCard.innerHTML = `
+            <a href="book.html?id=${book.id}" class="card-img-container">
+              ${coverImageTag}
+              <span class="card-badge ${badgeClass}">${typeLabel}</span>
+            </a>
+            <div class="card-body">
+              <a href="book.html?id=${book.id}">
+                <h3 class="card-title">${book.title}</h3>
+              </a>
+              <span class="card-author">by ${book.author}</span>
+              
+              <div class="card-footer">
+                <span class="card-price">${formatMWK(book.price)}</span>
+                <a href="book.html?id=${book.id}" class="btn btn-secondary btn-sm" style="padding: 6px 12px; font-size: 12px; border-radius: var(--radius-sm);">
+                  View Details
+                </a>
+              </div>
+            </div>
+          `;
+          booksGrid.appendChild(bookCard);
+        });
+
+        booksGrid.style.display = 'grid';
+      }
+    }
+  </script>
+</body>
+</html>

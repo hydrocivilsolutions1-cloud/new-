@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><base href="https://book-hive.vercel.app/">
+  <title>Book Details - BookHive</title>
+  <!-- Main CSS -->
+  <link rel="stylesheet" href="styles.css">
+  <!-- Tabler Icons -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css">
+  <!-- Supabase JS Client -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- PayChangu Popup SDK -->
+  <script src="https://in.paychangu.com/js/popup.js"></script>
+</head>
+<body>
+
+  <header></header>
+
+  <main class="container">
+    <!-- Breadcrumb or Back Button -->
+    <div style="padding: 24px 0 0 0;">
+      <a href="index.html" class="btn btn-secondary" style="border-radius: var(--radius-sm); font-size: 13px; padding: 6px 12px;">
+        <i class="ti ti-arrow-left"></i> Back to Store
+      </a>
+    </div>
+
+    <!-- Error/Notice Alert -->
+    <div id="detail-alert" style="display: none; padding: 12px 16px; border-radius: var(--radius-md); margin-top: 24px; background-color: rgba(244, 63, 94, 0.15); border: 1px solid var(--color-error); color: var(--color-error);"></div>
+
+    <!-- Detail Loading state -->
+    <div id="detail-loading" style="text-align: center; padding: 100px 0;">
+      <i class="ti ti-loader-quarter" style="font-size: 40px; color: var(--color-primary); display: inline-block; animation: spin 1s linear infinite;"></i>
+      <p style="margin-top: 12px; color: var(--color-text-secondary);">Retrieving book details...</p>
+    </div>
+
+    <!-- Detail Content Layout -->
+    <div class="detail-layout" id="detail-content" style="display: none;">
+      <!-- Cover column -->
+      <div class="detail-img-container" id="book-cover-container">
+        <!-- Injected image or graphic -->
+      </div>
+      
+      <!-- Info Column -->
+      <div class="detail-info">
+        <div class="detail-meta">
+          <span class="detail-type-badge" id="book-type-badge"></span>
+          <span style="font-size: 14px; color: var(--color-text-secondary);" id="stock-count"></span>
+        </div>
+        <h1 class="detail-title" id="book-title"></h1>
+        <span class="detail-author" id="book-author"></span>
+        
+        <div class="detail-price" id="book-price"></div>
+        
+        <h3 class="detail-desc-title">Description</h3>
+        <p class="detail-desc" id="book-desc"></p>
+        
+        <!-- Seller Info block -->
+        <div style="background-color: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: 16px; margin-bottom: 32px; display: flex; align-items: center; justify-content: space-between;">
+          <div>
+            <span style="display: block; font-size: 12px; font-weight: 600; text-transform: uppercase; color: var(--color-text-secondary);">Seller Contact</span>
+            <span style="font-weight: 700; font-size: 15px;" id="seller-name">Loading seller...</span>
+          </div>
+          <div id="seller-contact-actions" style="display: flex; gap: 8px;">
+            <!-- Dynamic seller whatsapp/email links -->
+          </div>
+        </div>
+
+        <div class="detail-actions">
+          <button id="buy-now-btn" class="btn btn-primary" style="height: 52px; font-size: 16px; padding: 0 32px; flex-grow: 1;">
+            <i class="ti ti-credit-card"></i> Buy Now
+          </button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Checkout Modal Overlay -->
+  <div class="modal-overlay" id="checkout-modal">
+    <div class="modal-content">
+      <button class="modal-close" id="modal-close-btn">&times;</button>
+      <h2 class="modal-title" style="font-family: var(--font-headings); font-weight: 700;">Complete Checkout</h2>
+      <p style="color: var(--color-text-secondary); margin-bottom: 24px; font-size: 14px;">Please fill in your payment and delivery information to complete the purchase.</p>
+
+      <form id="checkout-form">
+        <div class="form-group">
+          <label class="form-label" for="cust-email">Your Email Address</label>
+          <input class="form-control" type="email" id="cust-email" required placeholder="name@example.com">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="cust-name">Full Name</label>
+          <div class="form-row">
+            <input class="form-control" type="text" id="cust-first-name" required placeholder="First Name">
+            <input class="form-control" type="text" id="cust-last-name" required placeholder="Last Name">
+          </div>
+        </div>
+
+        <div class="form-group" id="address-field-container">
+          <label class="form-label" for="cust-address">Delivery Address (Malawi)</label>
+          <textarea class="form-control" id="cust-address" placeholder="Specify district, town, area, or street name for home delivery"></textarea>
+        </div>
+
+        <div style="background-color: var(--color-bg); border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: 16px; margin-bottom: 24px;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+            <span style="color: var(--color-text-secondary);">Book Type</span>
+            <span style="font-weight: 600;" id="checkout-book-type">-</span>
+          </div>
+          <div style="display: flex; justify-content: space-between; border-top: 1px solid var(--color-border); padding-top: 8px;">
+            <span style="color: var(--color-text-secondary); font-weight: 700;">Total Amount</span>
+            <span style="font-weight: 800; color: var(--color-primary);" id="checkout-total-price">-</span>
+          </div>
+        </div>
+
+        <button type="submit" id="checkout-submit-btn" class="btn btn-primary" style="width: 100%; height: 48px; font-size: 15px;">
+          <i class="ti ti-wallet"></i> Pay with PayChangu
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <footer></footer>
+
+  <!-- Common Utilities -->
+  <script src="app.js"></script>
+  <script>
+    // State
+    let bookId = '';
+    let currentBook = null;
+    let currentUserProfile = null;
+
+    // Elements
+    const detailContent = document.getElementById('detail-content');
+    const detailLoading = document.getElementById('detail-loading');
+    const detailAlert = document.getElementById('detail-alert');
+    const checkoutModal = document.getElementById('checkout-modal');
+    const buyNowBtn = document.getElementById('buy-now-btn');
+    const modalCloseBtn = document.getElementById('modal-close-btn');
+    const checkoutForm = document.getElementById('checkout-form');
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      renderHeaderFooter('home');
+      
+      const urlParams = new URLSearchParams(window.location.search);
+      bookId = urlParams.get('id');
+
+      if (!bookId) {
+        showError("Invalid Book ID parameters. Please select a book from the homepage.");
+        return;
+      }
+
+      // Check current user profile to prefill checkout form if logged in
+      const session = await getCurrentUser();
+      if (session) {
+        currentUserProfile = session.profile;
+      }
+
+      fetchBookDetails();
+    });
+
+    function showError(message) {
+      detailAlert.textContent = message;
+      detailAlert.style.display = 'block';
+      detailLoading.style.display = 'none';
+      detailContent.style.display = 'none';
+    }
+
+    // Fetch details of selected book
+    async function fetchBookDetails() {
+      try {
+        if (!supabase) throw new Error("Supabase client is not loaded.");
+
+        // Fetch book details
+        const { data: book, error } = await supabase
+          .from('books')
+          .select('*')
+          .eq('id', bookId)
+          .single();
+
+        if (error) throw error;
+        if (!book) throw new Error("Book not found.");
+
+        currentBook = book;
+
+        // Fetch seller details from profile
+        const { data: seller, error: sellerError } = await supabase
+          .from('profiles')
+          .select('*')
+          .eq('id', book.seller_id)
+          .single();
+
+        if (sellerError) console.error("Could not fetch seller profile detail:", sellerError);
+
+        renderBook(book, seller);
+      } catch (err) {
+        console.error("Error retrieving book:", err);
+        showError("Unable to retrieve book: " + err.message);
+      }
+    }
+
+    // Render detailed views
+    function renderBook(book, seller) {
+      document.getElementById('book-title').textContent = book.title;
+      document.getElementById('book-author').textContent = "by " + book.author;
+      document.getElementById('book-desc').textContent = book.description || "No description provided.";
+      document.getElementById('book-price').textContent = formatMWK(book.price);
+      
+      // Badges
+      const isDigital = book.book_type === 'digital';
+      const badgeEl = document.getElementById('book-type-badge');
+      badgeEl.textContent = isDigital ? 'Digital Copy' : 'Physical Book';
+      badgeEl.className = `detail-type-badge detail-type-${book.book_type}`;
+
+      const stockEl = document.getElementById('stock-count');
+      if (isDigital) {
+        stockEl.textContent = "Instant download after payment";
+      } else {
+        stockEl.textContent = `Available Stock: ${book.stock} copy(ies)`;
+        if (book.stock <= 0) {
+          stockEl.textContent = "Out of Stock";
+          stockEl.style.color = 'var(--color-error)';
+          buyNowBtn.disabled = true;
+          buyNowBtn.textContent = "Out of Stock";
+        }
+      }
+
+      // Cover image
+      const coverContainer = document.getElementById('book-cover-container');
+      if (book.cover_url) {
+        coverContainer.innerHTML = `<img src="${book.cover_url}" alt="${book.title}" class="detail-img" onerror="this.src='https://via.placeholder.com/300x400/1e293b/ffffff?text=Book+Hive'">`;
+      } else {
+        coverContainer.innerHTML = `
+          <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); text-align: center; padding: 40px; width: 100%; height: 100%;">
+            <i class="ti ti-book" style="font-size: 80px; color: var(--color-primary); margin-bottom: 16px;"></i>
+            <span style="font-family: var(--font-headings); font-weight: 800; font-size: 22px; display: block; max-width: 90%; word-break: break-word;">${book.title}</span>
+            <span style="font-size: 14px; color: var(--color-text-secondary); margin-top: 8px;">by ${book.author}</span>
+          </div>`;
+      }
+
+      // Seller detail
+      const sellerNameEl = document.getElementById('seller-name');
+      const contactActionsEl = document.getElementById('seller-contact-actions');
+      
+      if (seller) {
+        sellerNameEl.textContent = seller.full_name || "BookHive Registered Seller";
+        
+        let actionsHtml = '';
+        if (seller.whatsapp) {
+          const waClean = seller.whatsapp.replace('+', '').trim();
+          actionsHtml += `
+            <a href="https://wa.me/${waClean}?text=Hello%20I%20am%20interested%20in%20your%20book%20'${encodeURIComponent(book.title)}'%20on%20BookHive" target="_blank" class="btn btn-secondary btn-sm" style="color: var(--color-success); font-size: 13px; padding: 6px 12px;">
+              <i class="ti ti-brand-whatsapp"></i> WhatsApp
+            </a>
+          `;
+        }
+        if (seller.email) {
+          actionsHtml += `
+            <a href="mailto:${seller.email}?subject=Inquiry%20regarding%20book%20${encodeURIComponent(book.title)}%20on%20BookHive" class="btn btn-secondary btn-sm" style="font-size: 13px; padding: 6px 12px;">
+              <i class="ti ti-mail"></i> Email
+            </a>
+          `;
+        }
+        contactActionsEl.innerHTML = actionsHtml;
+      } else {
+        sellerNameEl.textContent = "Unknown Seller";
+      }
+
+      // Show layouts
+      detailLoading.style.display = 'none';
+      detailContent.style.display = 'grid';
+    }
+
+    // Modal Control
+    buyNowBtn.addEventListener('click', () => {
+      if (!currentBook) return;
+
+      // Prefill checkout forms
+      if (currentUserProfile) {
+        document.getElementById('cust-email').value = currentUserProfile.email || '';
+        const nameParts = (currentUserProfile.full_name || '').split(' ');
+        document.getElementById('cust-first-name').value = nameParts[0] || '';
+        document.getElementById('cust-last-name').value = nameParts.slice(1).join(' ') || '';
+      }
+
+      // Customize forms based on book type
+      const isDigital = currentBook.book_type === 'digital';
+      const addressContainer = document.getElementById('address-field-container');
+      const addressInput = document.getElementById('cust-address');
+      
+      if (isDigital) {
+        addressContainer.style.display = 'none';
+        addressInput.required = false;
+      } else {
+        addressContainer.style.display = 'block';
+        addressInput.required = true;
+      }
+
+      document.getElementById('checkout-book-type').textContent = isDigital ? 'Digital (PDF/EPUB Download)' : 'Physical (Standard Delivery)';
+      document.getElementById('checkout-book-type').className = isDigital ? 'badge-digital' : 'badge-physical';
+      document.getElementById('checkout-total-price').textContent = formatMWK(currentBook.price);
+
+      checkoutModal.classList.add('active');
+    });
+
+    modalCloseBtn.addEventListener('click', () => {
+      checkoutModal.classList.remove('active');
+    });
+
+    // Close modal when clicking outside
+    checkoutModal.addEventListener('click', (e) => {
+      if (e.target === checkoutModal) {
+        checkoutModal.classList.remove('active');
+      }
+    });
+
+    // Handle checkout form submission and trigger PayChangu
+    checkoutForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const checkoutSubmitBtn = document.getElementById('checkout-submit-btn');
+      checkoutSubmitBtn.disabled = true;
+      checkoutSubmitBtn.innerHTML = `<i class="ti ti-loader-quarter animate-spin" style="animation: spin 1s linear infinite;"></i> Creating Transaction Reference...`;
+
+      const email = document.getElementById('cust-email').value;
+      const firstName = document.getElementById('cust-first-name').value;
+      const lastName = document.getElementById('cust-last-name').value;
+      const address = currentBook.book_type === 'physical' ? document.getElementById('cust-address').value : null;
+
+      try {
+        if (!supabase) throw new Error("Supabase is offline.");
+
+        // 1. Generate unique reference
+        const txRef = 'BH-' + Math.floor(Math.random() * 1000000000) + '-' + Date.now();
+
+        // 2. Calculate commissions (10% commission, 90% seller share)
+        const price = Number(currentBook.price);
+        const commissionAmount = Number((price * 0.1).toFixed(2));
+        const sellerAmount = Number((price * 0.9).toFixed(2));
+
+        // 3. Create Pending Order in database
+        const { error: orderError } = await supabase
+          .from('orders')
+          .insert([
+            {
+              buyer_id: currentUserProfile ? currentUserProfile.id : null, // Store ID if logged in
+              book_id: currentBook.id,
+              seller_id: currentBook.seller_id,
+              amount: price,
+              commission_amount: commissionAmount,
+              seller_amount: sellerAmount,
+              status: 'pending',
+              payment_reference: txRef,
+              customer_email: email,
+              delivery_address: address
+            }
+          ]);
+
+        if (orderError) throw new Error("Could not register order: " + orderError.message);
+
+        // 4. Close modal
+        checkoutModal.classList.remove('active');
+
+        // 5. Build Callback URL pointing to callback.html on this local server / deployment
+        const currentPath = window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/'));
+        const callbackUrl = window.location.origin + currentPath + '/callback.html';
+
+        // 6. Trigger PayChangu Checkout Widget
+        if (window.PaychanguCheckout) {
+          window.PaychanguCheckout({
+            public_key: PAYCHANGU_PUBLIC_KEY,
+            tx_ref: txRef,
+            amount: price,
+            currency: "MWK",
+            callback_url: callbackUrl,
+            return_url: window.location.href, // If they cancel, bring them back here
+            customer: {
+              email: email,
+              first_name: firstName,
+              last_name: lastName
+            },
+            customization: {
+              title: "BookHive: " + currentBook.title,
+              description: `Checkout payment for ${currentBook.book_type} edition of '${currentBook.title}' by ${currentBook.author}`
+            }
+          });
+        } else {
+          throw new Error("PayChangu checkout library was not loaded properly from CDN. Please check your internet connection.");
+        }
+
+      } catch (err) {
+        console.error("Checkout process error:", err);
+        alert("Checkout failed: " + err.message);
+        checkoutSubmitBtn.disabled = false;
+        checkoutSubmitBtn.innerHTML = `<i class="ti ti-wallet"></i> Pay with PayChangu`;
+      }
+    });
+  </script>
+</body>
+</html>

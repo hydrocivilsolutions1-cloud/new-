@@ -1,0 +1,1411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><base href="https://book-hive.vercel.app/">
+  <title>Dashboard - BookHive</title>
+  <!-- Main CSS -->
+  <link rel="stylesheet" href="styles.css">
+  <!-- Tabler Icons -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css">
+  <!-- Supabase JS Client -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+
+  <header></header>
+
+  <main class="container">
+    <!-- Non-logged in screen overlay -->
+    <div id="unauth-container" style="display: none; padding: 100px 0; text-align: center;">
+      <i class="ti ti-lock" style="font-size: 64px; color: var(--color-text-secondary); margin-bottom: 24px; display: inline-block;"></i>
+      <h2>Access Denied</h2>
+      <p style="color: var(--color-text-secondary); margin-top: 12px; margin-bottom: 32px;">You need to be logged in to view your dashboard.</p>
+      <a href="auth.html" class="btn btn-primary">Sign In / Register</a>
+    </div>
+
+    <!-- Loaded Dashboard structure -->
+    <div class="dashboard-grid" id="dashboard-layout" style="display: none;">
+      <!-- Sidebar Navigation -->
+      <aside class="dashboard-sidebar">
+        <div style="padding: 12px 16px; margin-bottom: 16px; border-bottom: 1px solid var(--color-border);">
+          <h3 id="user-display-name" style="font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">User Name</h3>
+          <span id="user-display-role" style="font-size: 12px; color: var(--color-primary); font-weight: 700; text-transform: uppercase;">Buyer</span>
+        </div>
+        
+        <button class="sidebar-btn active" id="tab-purchases-btn">
+          <i class="ti ti-books"></i> My Purchases
+        </button>
+        
+        <button class="sidebar-btn" id="tab-sales-btn" style="display: none;">
+          <i class="ti ti-chart-bar"></i> My Sales & Payouts
+        </button>
+        
+        <button class="sidebar-btn" id="tab-listings-btn" style="display: none;">
+          <i class="ti ti-layout-list"></i> My Book Listings
+        </button>
+
+        <button class="sidebar-btn" id="tab-admin-btn" style="display: none; border-top: 1px solid var(--color-border); margin-top: 12px; padding-top: 18px; color: var(--color-primary);">
+          <i class="ti ti-shield"></i> Admin Panel
+        </button>
+      </aside>
+
+      <!-- Main Dashboard Content Panel -->
+      <section class="dashboard-content">
+        <!-- Error Alert -->
+        <div id="dashboard-alert" style="display: none; padding: 12px 16px; border-radius: var(--radius-md); margin-bottom: 24px; background-color: rgba(244, 63, 94, 0.15); border: 1px solid var(--color-error); color: var(--color-error);"></div>
+
+        <!-- 1. Purchases Section -->
+        <div id="section-purchases" class="dashboard-section">
+          <div class="dashboard-header">
+            <h2>My Purchased Books</h2>
+          </div>
+          
+          <div id="purchases-loading" style="text-align: center; padding: 40px 0;">
+            <i class="ti ti-loader-quarter" style="font-size: 32px; color: var(--color-primary); display: inline-block; animation: spin 1s linear infinite;"></i>
+          </div>
+
+          <div class="table-wrapper" id="purchases-table-container" style="display: none;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Book Title</th>
+                  <th>Author</th>
+                  <th>Type</th>
+                  <th>Amount</th>
+                  <th>Delivery Address / Download</th>
+                </tr>
+              </thead>
+              <tbody id="purchases-list">
+                <!-- Purchases dynamically injected here -->
+              </tbody>
+            </table>
+          </div>
+
+          <div id="purchases-empty" style="display: none; text-align: center; padding: 40px 0; border: 1px dashed var(--color-border); border-radius: var(--radius-md);">
+            <i class="ti ti-shopping-cart-x" style="font-size: 40px; color: var(--color-text-secondary); margin-bottom: 12px; display: inline-block;"></i>
+            <p style="color: var(--color-text-secondary);">You have not purchased any books yet.</p>
+            <a href="index.html" class="btn btn-secondary btn-sm" style="margin-top: 16px;">Browse Store</a>
+          </div>
+        </div>
+
+        <!-- 2. Sales & Payouts Section -->
+        <div id="section-sales" class="dashboard-section" style="display: none;">
+          <div class="dashboard-header">
+            <h2>Seller Earnings & Payouts</h2>
+            <button class="btn btn-primary btn-sm" id="open-withdrawal-modal-btn" disabled>
+              <i class="ti ti-wallet"></i> Request Payout
+            </button>
+          </div>
+
+          <!-- Stats Cards -->
+          <div class="stats-grid">
+            <div class="stat-card">
+              <span class="stat-label">Total Books Sold</span>
+              <span class="stat-value" id="stat-sales-count">0</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Gross Revenue</span>
+              <span class="stat-value" id="stat-gross-rev">MWK 0</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Platform Fee (10%)</span>
+              <span class="stat-value" id="stat-commission">MWK 0</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Net Balance</span>
+              <span class="stat-value" id="stat-withdrawable" style="color: var(--color-success);">MWK 0</span>
+            </div>
+          </div>
+
+          <!-- Payout Requests History -->
+          <h3 style="margin-bottom: 16px;">Payout Requests History</h3>
+          <div class="table-wrapper" id="payouts-table-container">
+            <table>
+              <thead>
+                <tr>
+                  <th>Requested Date</th>
+                  <th>Amount</th>
+                  <th>Method</th>
+                  <th>Details</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="payout-requests-list">
+                <!-- Payout logs -->
+              </tbody>
+            </table>
+          </div>
+          <div id="payouts-empty" style="display: none; text-align: center; padding: 24px 0; border: 1px dashed var(--color-border); border-radius: var(--radius-md); margin-bottom: 32px;">
+            <p style="color: var(--color-text-secondary);">No payout requests submitted yet.</p>
+          </div>
+
+          <!-- Sales Logs -->
+          <h3 style="margin-bottom: 16px; margin-top: 32px;">Recent Sales History</h3>
+          <div class="table-wrapper" id="sales-table-container">
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Book Title</th>
+                  <th>Price</th>
+                  <th>Your Share (90%)</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="sales-list">
+                <!-- Sales records -->
+              </tbody>
+            </table>
+          </div>
+          <div id="sales-empty" style="display: none; text-align: center; padding: 40px 0; border: 1px dashed var(--color-border); border-radius: var(--radius-md);">
+            <p style="color: var(--color-text-secondary);">No sales transactions recorded yet.</p>
+          </div>
+        </div>
+
+        <!-- 3. Listings Section -->
+        <div id="section-listings" class="dashboard-section" style="display: none;">
+          <div class="dashboard-header">
+            <h2>My Listed Books</h2>
+            <button class="btn btn-primary btn-sm" id="open-listing-modal-btn">
+              <i class="ti ti-plus"></i> Add New Book
+            </button>
+          </div>
+
+          <div class="table-wrapper" id="listings-table-container">
+            <table>
+              <thead>
+                <tr>
+                  <th>Book Details</th>
+                  <th>Type</th>
+                  <th>Price</th>
+                  <th>Stock</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="listings-list">
+                <!-- Seller's book listings -->
+              </tbody>
+            </table>
+          </div>
+          <div id="listings-empty" style="display: none; text-align: center; padding: 40px 0; border: 1px dashed var(--color-border); border-radius: var(--radius-md);">
+            <p style="color: var(--color-text-secondary); margin-bottom: 16px;">You haven't listed any books yet.</p>
+            <button class="btn btn-secondary btn-sm" onclick="document.getElementById('open-listing-modal-btn').click()">List Your First Book</button>
+          </div>
+        </div>
+
+        <!-- 4. Admin Panel Section -->
+        <div id="section-admin" class="dashboard-section" style="display: none;">
+          <div class="dashboard-header">
+            <h2>Platform Administration</h2>
+          </div>
+
+          <!-- Admin Stats Cards -->
+          <div class="stats-grid">
+            <div class="stat-card">
+              <span class="stat-label">Total Platform Sales</span>
+              <span class="stat-value" id="admin-stat-sales">MWK 0</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Total Commissions (10%)</span>
+              <span class="stat-value" id="admin-stat-commissions" style="color: var(--color-success);">MWK 0</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Listed Books</span>
+              <span class="stat-value" id="admin-stat-books">0</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Registered Accounts</span>
+              <span class="stat-value" id="admin-stat-users">0</span>
+            </div>
+          </div>
+
+          <!-- Admin Tab Selector -->
+          <div class="filters-bar" style="margin-top: 32px; border-bottom: 1px solid var(--color-border); padding-bottom: 16px; margin-bottom: 24px;">
+            <div class="tabs" id="admin-subtabs">
+              <button class="tab-btn active" data-subtab="payouts">Payout Requests</button>
+              <button class="tab-btn" data-subtab="sellers">Users Directory</button>
+              <button class="tab-btn" data-subtab="books">Book Catalog</button>
+            </div>
+          </div>
+
+          <!-- Admin Sub-Section: Payouts -->
+          <div id="admin-sub-payouts" class="admin-sub-section">
+            <h3 style="margin-bottom: 16px;">Payout Approval Requests</h3>
+            <div class="table-wrapper" id="admin-payouts-table">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Seller Email</th>
+                    <th>Requested Amount</th>
+                    <th>Method</th>
+                    <th>Details</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-payouts-list">
+                  <!-- Payout logs -->
+                </tbody>
+              </table>
+            </div>
+            <div id="admin-payouts-empty" style="display: none; text-align: center; padding: 32px 0; border: 1px dashed var(--color-border); border-radius: var(--radius-md);">
+              <p style="color: var(--color-text-secondary);">No pending payout requests found.</p>
+            </div>
+          </div>
+
+          <!-- Admin Sub-Section: Sellers/Users -->
+          <div id="admin-sub-sellers" class="admin-sub-section" style="display: none;">
+            <h3 style="margin-bottom: 16px;">Registered Platform Accounts</h3>
+            <div class="table-wrapper">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Full Name</th>
+                    <th>Email Address</th>
+                    <th>Role</th>
+                    <th>WhatsApp Contact</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-users-list">
+                  <!-- Users list -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Admin Sub-Section: Books -->
+          <div id="admin-sub-books" class="admin-sub-section" style="display: none;">
+            <h3 style="margin-bottom: 16px;">Moderated Books Directory</h3>
+            <div class="table-wrapper">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Book Details</th>
+                    <th>Seller</th>
+                    <th>Format</th>
+                    <th>Price</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-books-list">
+                  <!-- Book listings -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Request Seller Payout Modal -->
+  <div class="modal-overlay" id="withdrawal-modal">
+    <div class="modal-content">
+      <button class="modal-close" id="withdrawal-modal-close-btn">&times;</button>
+      <h2 class="modal-title">Request Withdrawal</h2>
+      <p style="color: var(--color-text-secondary); margin-bottom: 24px; font-size: 14px;">Submit a payout request. Platform staff will process the transfer and update the status.</p>
+
+      <form id="withdrawal-form">
+        <div class="form-group">
+          <label class="form-label">Available Balance</label>
+          <span style="font-size: 20px; font-weight: 800; color: var(--color-success);" id="withdrawal-max-balance">MWK 0</span>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="withdrawal-amount">Withdrawal Amount (MWK)</label>
+          <input class="form-control" type="number" id="withdrawal-amount" min="100" required placeholder="Specify amount to withdraw">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="withdrawal-method">Transfer Method</label>
+          <select class="form-control" id="withdrawal-method" required>
+            <option value="Airtel Money">Airtel Money (Malawi)</option>
+            <option value="Mpamba">TNM Mpamba (Malawi)</option>
+            <option value="Bank Transfer">Bank Transfer (National Bank/FDH/Standard)</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="withdrawal-details">Mobile Number / Account Details</label>
+          <textarea class="form-control" id="withdrawal-details" required placeholder="Provide phone number for mobile money or full account details (Bank, Account Name, Account Number)"></textarea>
+        </div>
+
+        <button type="submit" id="withdrawal-submit-btn" class="btn btn-primary" style="width: 100%; height: 48px; margin-top: 10px;">
+          <i class="ti ti-send"></i> Submit Payout Request
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add Book Listing Modal -->
+  <div class="modal-overlay" id="listing-modal">
+    <div class="modal-content" style="max-width: 600px;">
+      <button class="modal-close" id="listing-modal-close-btn">&times;</button>
+      <h2 class="modal-title">List a New Book</h2>
+      <p style="color: var(--color-text-secondary); margin-bottom: 24px; font-size: 14px;">Fill in the metadata for your book. Digital uploads are securely stored and only accessible to buyers.</p>
+
+      <form id="listing-form">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="book-title-input">Book Title</label>
+            <input class="form-control" type="text" id="book-title-input" required placeholder="e.g. Think and Grow Rich">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="book-author-input">Author Name</label>
+            <input class="form-control" type="text" id="book-author-input" required placeholder="e.g. Napoleon Hill">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="book-price-input">Price (MWK)</label>
+            <input class="form-control" type="number" id="book-price-input" min="0" required placeholder="Price in Malawi Kwacha">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="book-type-input">Book Format</label>
+            <select class="form-control" id="book-type-input" required>
+              <option value="digital">Digital (PDF/EPUB Download)</option>
+              <option value="physical">Physical (Print Book)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group" id="stock-field-container" style="display: none;">
+          <label class="form-label" for="book-stock-input">Stock Quantity</label>
+          <input class="form-control" type="number" id="book-stock-input" min="0" value="1" placeholder="Available print copies">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="book-desc-input">Description / Summary</label>
+          <textarea class="form-control" id="book-desc-input" placeholder="Provide a summary or synopsis of the book..."></textarea>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="book-cover-input">Cover Image (Optional)</label>
+          <input class="form-control" type="file" id="book-cover-input" accept="image/*">
+        </div>
+
+        <div class="form-group" id="file-field-container">
+          <label class="form-label" for="book-file-input">Book File (PDF/EPUB) * Required for Digital</label>
+          <input class="form-control" type="file" id="book-file-input" accept=".pdf,.epub">
+        </div>
+
+        <button type="submit" id="listing-submit-btn" class="btn btn-primary" style="width: 100%; height: 48px; margin-top: 10px;">
+          <i class="ti ti-upload"></i> Publish Listing
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <footer></footer>
+
+  <!-- Common Utilities -->
+  <script src="app.js"></script>
+  <script>
+    // State
+    let userSession = null;
+    let purchases = [];
+    let sales = [];
+    let listings = [];
+    let netEarningsBalance = 0;
+
+    // Elements
+    const unauthContainer = document.getElementById('unauth-container');
+    const dashboardLayout = document.getElementById('dashboard-layout');
+    const dashboardAlert = document.getElementById('dashboard-alert');
+    
+    // Sidebar/Name info
+    const userDisplayName = document.getElementById('user-display-name');
+    const userDisplayRole = document.getElementById('user-display-role');
+    const tabPurchasesBtn = document.getElementById('tab-purchases-btn');
+    const tabSalesBtn = document.getElementById('tab-sales-btn');
+    const tabListingsBtn = document.getElementById('tab-listings-btn');
+    const tabAdminBtn = document.getElementById('tab-admin-btn');
+
+    // Sections
+    const sectionPurchases = document.getElementById('section-purchases');
+    const sectionSales = document.getElementById('section-sales');
+    const sectionListings = document.getElementById('section-listings');
+    const sectionAdmin = document.getElementById('section-admin');
+
+    // Modals
+    const listingModal = document.getElementById('listing-modal');
+    const openListingModalBtn = document.getElementById('open-listing-modal-btn');
+    const listingModalCloseBtn = document.getElementById('listing-modal-close-btn');
+    const listingForm = document.getElementById('listing-form');
+    const bookTypeInput = document.getElementById('book-type-input');
+    const stockFieldContainer = document.getElementById('stock-field-container');
+    const fileFieldContainer = document.getElementById('file-field-container');
+    const listingSubmitBtn = document.getElementById('listing-submit-btn');
+
+    const withdrawalModal = document.getElementById('withdrawal-modal');
+    const openWithdrawalModalBtn = document.getElementById('open-withdrawal-modal-btn');
+    const withdrawalModalCloseBtn = document.getElementById('withdrawal-modal-close-btn');
+    const withdrawalForm = document.getElementById('withdrawal-form');
+    const withdrawalSubmitBtn = document.getElementById('withdrawal-submit-btn');
+
+    // Admin Panel Sub-Sections & Sub-tabs
+    const adminSubtabs = document.getElementById('admin-subtabs');
+    const adminSubPayouts = document.getElementById('admin-sub-payouts');
+    const adminSubSellers = document.getElementById('admin-sub-sellers');
+    const adminSubBooks = document.getElementById('admin-sub-books');
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      // General Header rendering
+      renderHeaderFooter('dashboard');
+
+      // 1. Check user login
+      userSession = await getCurrentUser();
+      if (!userSession || !userSession.user) {
+        unauthContainer.style.display = 'block';
+        return;
+      }
+
+      // Display user info
+      userDisplayName.textContent = userSession.profile ? userSession.profile.full_name : 'Guest User';
+      const role = userSession.profile ? userSession.profile.role : 'buyer';
+      userDisplayRole.textContent = role;
+
+      if (role === 'seller') {
+        tabSalesBtn.style.display = 'flex';
+        tabListingsBtn.style.display = 'flex';
+      } else if (role === 'admin') {
+        tabSalesBtn.style.display = 'flex';
+        tabListingsBtn.style.display = 'flex';
+        tabAdminBtn.style.display = 'flex';
+      }
+
+      dashboardLayout.style.display = 'grid';
+
+      // Load initial purchases
+      loadPurchases();
+    });
+
+    // Form field controls on Book format switch
+    bookTypeInput.addEventListener('change', () => {
+      if (bookTypeInput.value === 'digital') {
+        stockFieldContainer.style.display = 'none';
+        fileFieldContainer.style.display = 'block';
+        document.getElementById('book-file-input').required = true;
+      } else {
+        stockFieldContainer.style.display = 'block';
+        fileFieldContainer.style.display = 'none';
+        document.getElementById('book-file-input').required = false;
+      }
+    });
+
+    // Sidebar tab buttons switching logic
+    function hideAllSections() {
+      sectionPurchases.style.display = 'none';
+      sectionSales.style.display = 'none';
+      sectionListings.style.display = 'none';
+      sectionAdmin.style.display = 'none';
+      
+      tabPurchasesBtn.classList.remove('active');
+      tabSalesBtn.classList.remove('active');
+      tabListingsBtn.classList.remove('active');
+      tabAdminBtn.classList.remove('active');
+      hideAlert();
+    }
+
+    tabPurchasesBtn.addEventListener('click', () => {
+      hideAllSections();
+      tabPurchasesBtn.classList.add('active');
+      sectionPurchases.style.display = 'block';
+      loadPurchases();
+    });
+
+    tabSalesBtn.addEventListener('click', () => {
+      hideAllSections();
+      tabSalesBtn.classList.add('active');
+      sectionSales.style.display = 'block';
+      loadSales();
+    });
+
+    tabListingsBtn.addEventListener('click', () => {
+      hideAllSections();
+      tabListingsBtn.classList.add('active');
+      sectionListings.style.display = 'block';
+      loadListings();
+    });
+
+    tabAdminBtn.addEventListener('click', () => {
+      hideAllSections();
+      tabAdminBtn.classList.add('active');
+      sectionAdmin.style.display = 'block';
+      loadAdminDashboard();
+    });
+
+    // Admin sub-navigation tabs switching
+    adminSubtabs.addEventListener('click', (e) => {
+      if (e.target.classList.contains('tab-btn')) {
+        adminSubtabs.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+        e.target.classList.add('active');
+
+        // Hide all admin sub-panels
+        adminSubPayouts.style.display = 'none';
+        adminSubSellers.style.display = 'none';
+        adminSubBooks.style.display = 'none';
+
+        const activeSubtab = e.target.dataset.subtab;
+        if (activeSubtab === 'payouts') {
+          adminSubPayouts.style.display = 'block';
+          loadAdminPayouts();
+        } else if (activeSubtab === 'sellers') {
+          adminSubSellers.style.display = 'block';
+          loadAdminUsers();
+        } else if (activeSubtab === 'books') {
+          adminSubBooks.style.display = 'block';
+          loadAdminBooks();
+        }
+      }
+    });
+
+    // Alert functions
+    function showAlert(message) {
+      dashboardAlert.textContent = message;
+      dashboardAlert.style.display = 'block';
+    }
+    function hideAlert() {
+      dashboardAlert.style.display = 'none';
+    }
+
+    // Modal Controls
+    openListingModalBtn.addEventListener('click', () => {
+      listingModal.classList.add('active');
+    });
+    listingModalCloseBtn.addEventListener('click', () => {
+      listingModal.classList.remove('active');
+    });
+    listingModal.addEventListener('click', (e) => {
+      if (e.target === listingModal) listingModal.classList.remove('active');
+    });
+
+    openWithdrawalModalBtn.addEventListener('click', () => {
+      document.getElementById('withdrawal-max-balance').textContent = formatMWK(netEarningsBalance);
+      document.getElementById('withdrawal-amount').max = netEarningsBalance;
+      withdrawalModal.classList.add('active');
+    });
+    withdrawalModalCloseBtn.addEventListener('click', () => {
+      withdrawalModal.classList.remove('active');
+    });
+    withdrawalModal.addEventListener('click', (e) => {
+      if (e.target === withdrawalModal) withdrawalModal.classList.remove('active');
+    });
+
+    // Load Buyer's Purchases
+    async function loadPurchases() {
+      const loadingEl = document.getElementById('purchases-loading');
+      const tableEl = document.getElementById('purchases-table-container');
+      const emptyEl = document.getElementById('purchases-empty');
+      const listEl = document.getElementById('purchases-list');
+
+      loadingEl.style.display = 'block';
+      tableEl.style.display = 'none';
+      emptyEl.style.display = 'none';
+
+      try {
+        const { data, error } = await supabase
+          .from('orders')
+          .select(`
+            id,
+            amount,
+            status,
+            delivery_address,
+            books (
+              id,
+              title,
+              author,
+              book_type,
+              file_url
+            )
+          `)
+          .eq('buyer_id', userSession.user.id)
+          .eq('status', 'completed')
+          .order('created_at', { ascending: false });
+
+        if (error) throw error;
+
+        purchases = data || [];
+
+        if (purchases.length === 0) {
+          emptyEl.style.display = 'block';
+        } else {
+          listEl.innerHTML = '';
+          purchases.forEach(order => {
+            const book = order.books;
+            if (!book) return;
+
+            const isDigital = book.book_type === 'digital';
+            const badgeText = isDigital ? 'Digital' : 'Physical';
+            const badgeClass = isDigital ? 'badge-digital' : 'badge-physical';
+
+            let deliveryHtml = '';
+            if (isDigital) {
+              if (book.file_url) {
+                deliveryHtml = `<button onclick="downloadBookFile('${book.id}', '${book.file_url}')" class="btn btn-secondary btn-sm" style="padding: 6px 12px; font-size: 12px;">
+                  <i class="ti ti-download"></i> Download Book
+                </button>`;
+              } else {
+                deliveryHtml = `<span style="color: var(--color-text-secondary); font-size: 13px;">No file uploaded by seller</span>`;
+              }
+            } else {
+              deliveryHtml = `<span style="font-size: 13px; color: var(--color-text-secondary);" title="${order.delivery_address || 'No address'}">
+                <i class="ti ti-truck"></i> Shipping to: ${order.delivery_address ? (order.delivery_address.substring(0, 30) + '...') : 'Default Address'}
+              </span>`;
+            }
+
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+              <td><a href="book.html?id=${book.id}" style="font-weight:700; color:var(--color-primary);">${book.title}</a></td>
+              <td>${book.author}</td>
+              <td><span class="card-badge ${badgeClass}" style="position:static;">${badgeText}</span></td>
+              <td style="font-weight:700;">${formatMWK(order.amount)}</td>
+              <td>${deliveryHtml}</td>
+            `;
+            listEl.appendChild(tr);
+          });
+          tableEl.style.display = 'block';
+        }
+      } catch (err) {
+        console.error("Error loading purchases:", err);
+        showAlert("Failed to load purchases: " + err.message);
+      } finally {
+        loadingEl.style.display = 'none';
+      }
+    }
+
+    // Secure download trigger
+    async function downloadBookFile(bookId, filePath) {
+      try {
+        showAlert("Preparing secure download link...");
+        
+        const { data, error } = await supabase.storage
+          .from('digital-books')
+          .createSignedUrl(filePath, 60);
+
+        if (error) throw error;
+        
+        hideAlert();
+        const a = document.createElement('a');
+        a.href = data.signedUrl;
+        a.download = filePath.split('/').pop();
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+
+      } catch (err) {
+        console.error("Download fail:", err);
+        showAlert("Could not download file: " + err.message);
+      }
+    }
+
+    // Load Seller's Sales log and Earnings stats
+    async function loadSales() {
+      const listEl = document.getElementById('sales-list');
+      const tableEl = document.getElementById('sales-table-container');
+      const emptyEl = document.getElementById('sales-empty');
+
+      try {
+        // Fetch completed sales orders
+        const { data: salesData, error: salesError } = await supabase
+          .from('orders')
+          .select(`
+            id,
+            amount,
+            commission_amount,
+            seller_amount,
+            status,
+            created_at,
+            books (
+              title
+            )
+          `)
+          .eq('seller_id', userSession.user.id)
+          .order('created_at', { ascending: false });
+
+        if (salesError) throw salesError;
+
+        sales = salesData || [];
+
+        // Compute metrics
+        let totalCount = 0;
+        let grossRev = 0;
+        let commission = 0;
+        let netRev = 0;
+
+        sales.forEach(order => {
+          if (order.status === 'completed') {
+            totalCount++;
+            grossRev += Number(order.amount);
+            commission += Number(order.commission_amount);
+            netRev += Number(order.seller_amount);
+          }
+        });
+
+        // Fetch payout history to compute withdrawable balance
+        const { data: payoutsData, error: payoutsError } = await supabase
+          .from('payout_requests')
+          .select('*')
+          .eq('seller_id', userSession.user.id)
+          .order('created_at', { ascending: false });
+
+        if (payoutsError) throw payoutsError;
+
+        // Compute completed and pending payouts
+        let totalPaidOut = 0;
+        payoutsData.forEach(p => {
+          if (p.status === 'completed' || p.status === 'pending') {
+            totalPaidOut += Number(p.amount);
+          }
+        });
+
+        // Set withdrawable balance
+        netEarningsBalance = Math.max(0, netRev - totalPaidOut);
+        
+        document.getElementById('stat-sales-count').textContent = totalCount;
+        document.getElementById('stat-gross-rev').textContent = formatMWK(grossRev);
+        document.getElementById('stat-commission').textContent = formatMWK(commission);
+        document.getElementById('stat-withdrawable').textContent = formatMWK(netEarningsBalance);
+
+        // Control Request Payout button state
+        const openWithdrawalBtn = document.getElementById('open-withdrawal-modal-btn');
+        if (netEarningsBalance > 100) {
+          openWithdrawalBtn.removeAttribute('disabled');
+        } else {
+          openWithdrawalBtn.setAttribute('disabled', 'true');
+        }
+
+        // Render Payouts logs
+        renderPayoutRequests(payoutsData);
+
+        if (sales.length === 0) {
+          tableEl.style.display = 'none';
+          emptyEl.style.display = 'block';
+        } else {
+          emptyEl.style.display = 'none';
+          listEl.innerHTML = '';
+          
+          sales.forEach(order => {
+            const dateStr = new Date(order.created_at).toLocaleDateString('en-MW', {
+              year: 'numeric', month: 'short', day: 'numeric'
+            });
+            const bookTitle = order.books ? order.books.title : 'Deleted Book';
+            const statusLabel = order.status === 'completed' 
+              ? `<span style="color: var(--color-success); font-weight:700;"><i class="ti ti-check"></i> Paid</span>` 
+              : `<span style="color: var(--color-text-secondary); font-size:12px;">${order.status}</span>`;
+
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+              <td>${dateStr}</td>
+              <td style="font-weight:600;">${bookTitle}</td>
+              <td>${formatMWK(order.amount)}</td>
+              <td style="font-weight:700; color: var(--color-primary);">${formatMWK(order.seller_amount)}</td>
+              <td>${statusLabel}</td>
+            `;
+            listEl.appendChild(tr);
+          });
+          tableEl.style.display = 'block';
+        }
+      } catch (err) {
+        console.error("Sales loading error:", err);
+        showAlert("Failed to load earnings: " + err.message);
+      }
+    }
+
+    // Render payouts requests log on seller dashboard
+    function renderPayoutRequests(payouts) {
+      const listEl = document.getElementById('payout-requests-list');
+      const tableContainer = document.getElementById('payouts-table-container');
+      const emptyEl = document.getElementById('payouts-empty');
+
+      if (!payouts || payouts.length === 0) {
+        tableContainer.style.display = 'none';
+        emptyEl.style.display = 'block';
+        return;
+      }
+
+      emptyEl.style.display = 'none';
+      listEl.innerHTML = '';
+
+      payouts.forEach(p => {
+        const dateStr = new Date(p.created_at).toLocaleDateString('en-MW', {
+          year: 'numeric', month: 'short', day: 'numeric'
+        });
+
+        let statusClass = 'color: var(--color-text-secondary);';
+        let statusText = p.status;
+        if (p.status === 'completed') {
+          statusClass = 'color: var(--color-success); font-weight: 700;';
+          statusText = 'Completed';
+        } else if (p.status === 'rejected') {
+          statusClass = 'color: var(--color-error); font-weight: 700;';
+          statusText = 'Rejected';
+        } else if (p.status === 'pending') {
+          statusClass = 'color: var(--color-primary); font-weight: 700;';
+          statusText = 'Pending';
+        }
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${dateStr}</td>
+          <td style="font-weight: 700;">${formatMWK(p.amount)}</td>
+          <td>${p.payment_method}</td>
+          <td style="font-size: 13px; color: var(--color-text-secondary); max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${p.payment_details}">${p.payment_details}</td>
+          <td style="${statusClass}">${statusText}</td>
+        `;
+        listEl.appendChild(tr);
+      });
+
+      tableContainer.style.display = 'block';
+    }
+
+    // Submit Payout Request form
+    withdrawalForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const amount = Number(document.getElementById('withdrawal-amount').value);
+      const method = document.getElementById('withdrawal-method').value;
+      const details = document.getElementById('withdrawal-details').value;
+
+      if (amount <= 0 || amount > netEarningsBalance) {
+        alert("Invalid withdrawal amount. Must be positive and cannot exceed withdrawable balance.");
+        return;
+      }
+
+      withdrawalSubmitBtn.disabled = true;
+      withdrawalSubmitBtn.innerHTML = `<i class="ti ti-loader-quarter animate-spin" style="animation: spin 1s linear infinite;"></i> Submitting request...`;
+
+      try {
+        const { error } = await supabase
+          .from('payout_requests')
+          .insert([
+            {
+              seller_id: userSession.user.id,
+              amount: amount,
+              payment_method: method,
+              payment_details: details,
+              status: 'pending'
+            }
+          ]);
+
+        if (error) throw error;
+
+        alert("Payout request submitted successfully! Support staff will process it shortly.");
+        withdrawalForm.reset();
+        withdrawalModal.classList.remove('active');
+        loadSales(); // Reload stats and history
+      } catch (err) {
+        console.error("Payout request fail:", err);
+        alert("Error requesting payout: " + err.message);
+      } finally {
+        withdrawalSubmitBtn.disabled = false;
+        withdrawalSubmitBtn.innerHTML = `<i class="ti ti-send"></i> Submit Payout Request`;
+      }
+    });
+
+    // Load Seller's Book listings
+    async function loadListings() {
+      const listEl = document.getElementById('listings-list');
+      const tableEl = document.getElementById('listings-table-container');
+      const emptyEl = document.getElementById('listings-empty');
+
+      try {
+        const { data, error } = await supabase
+          .from('books')
+          .select('*')
+          .eq('seller_id', userSession.user.id)
+          .order('created_at', { ascending: false });
+
+        if (error) throw error;
+
+        listings = data || [];
+
+        if (listings.length === 0) {
+          tableEl.style.display = 'none';
+          emptyEl.style.display = 'block';
+        } else {
+          emptyEl.style.display = 'none';
+          listEl.innerHTML = '';
+
+          listings.forEach(book => {
+            const isDigital = book.book_type === 'digital';
+            const badgeClass = isDigital ? 'badge-digital' : 'badge-physical';
+            const typeText = isDigital ? 'Digital' : 'Physical';
+            const stockText = isDigital ? '∞ (Digital)' : book.stock;
+
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+              <td>
+                <div style="display:flex; align-items:center; gap: 12px;">
+                  ${book.cover_url ? `<img src="${book.cover_url}" style="width:40px; height:50px; object-fit:cover; border-radius: var(--radius-sm); border:1px solid var(--color-border);">` : `<div style="width:40px; height:50px; background-color: var(--color-bg); display:flex; align-items:center; justify-content:center; border-radius: var(--radius-sm); border:1px solid var(--color-border);"><i class="ti ti-book" style="color:var(--color-primary);"></i></div>`}
+                  <div>
+                    <a href="book.html?id=${book.id}" style="font-weight:700; color:var(--color-primary);">${book.title}</a>
+                    <span style="display:block; font-size:12px; color:var(--color-text-secondary);">by ${book.author}</span>
+                  </div>
+                </div>
+              </td>
+              <td><span class="card-badge ${badgeClass}" style="position:static;">${typeText}</span></td>
+              <td style="font-weight:700;">${formatMWK(book.price)}</td>
+              <td>${stockText}</td>
+              <td>
+                <div style="display:flex; gap: 8px;">
+                  ${!isDigital ? `<button onclick="updateStockPrompt('${book.id}', ${book.stock})" class="btn btn-secondary btn-sm" style="padding:6px 12px; font-size:12px;"><i class="ti ti-edit"></i> Stock</button>` : ''}
+                  <button onclick="deleteListing('${book.id}')" class="btn btn-danger btn-sm" style="padding:6px 12px; font-size:12px;"><i class="ti ti-trash"></i> Delete</button>
+                </div>
+              </td>
+            `;
+            listEl.appendChild(tr);
+          });
+          tableEl.style.display = 'block';
+        }
+      } catch (err) {
+        console.error("Listing loading error:", err);
+        showAlert("Failed to load listed books: " + err.message);
+      }
+    }
+
+    // Update Stock quantity for physical print books
+    async function updateStockPrompt(bookId, currentStock) {
+      const newStockInput = prompt("Enter new stock quantity for this physical book:", currentStock);
+      if (newStockInput === null || newStockInput === '') return;
+
+      const newStock = parseInt(newStockInput, 10);
+      if (isNaN(newStock) || newStock < 0) {
+        alert("Please enter a valid non-negative number.");
+        return;
+      }
+
+      try {
+        const { error } = await supabase
+          .from('books')
+          .update({ stock: newStock })
+          .eq('id', bookId)
+          .eq('seller_id', userSession.user.id);
+
+        if (error) throw error;
+        loadListings();
+      } catch (err) {
+        console.error("Stock update error:", err);
+        alert("Failed to update stock: " + err.message);
+      }
+    }
+
+    // Delete a listed book
+    async function deleteListing(bookId) {
+      if (!confirm("Are you sure you want to delete this book listing? This action cannot be undone.")) return;
+
+      try {
+        const { error } = await supabase
+          .from('books')
+          .delete()
+          .eq('id', bookId)
+          .eq('seller_id', userSession.user.id);
+
+        if (error) throw error;
+        loadListings();
+      } catch (err) {
+        console.error("Listing delete error:", err);
+        alert("Failed to delete book: " + err.message);
+      }
+    }
+
+    // Handle book listing creation
+    listingForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      
+      listingSubmitBtn.disabled = true;
+      listingSubmitBtn.innerHTML = `<i class="ti ti-loader-quarter animate-spin" style="animation: spin 1s linear infinite;"></i> Uploading and Publishing...`;
+
+      const title = document.getElementById('book-title-input').value;
+      const author = document.getElementById('book-author-input').value;
+      const price = Number(document.getElementById('book-price-input').value);
+      const type = bookTypeInput.value;
+      const stock = type === 'physical' ? parseInt(document.getElementById('book-stock-input').value || '1', 10) : 0;
+      const desc = document.getElementById('book-desc-input').value;
+
+      const coverFile = document.getElementById('book-cover-input').files[0];
+      const bookFile = document.getElementById('book-file-input').files[0];
+
+      try {
+        if (!supabase) throw new Error("Supabase is offline.");
+        
+        let coverUrl = null;
+        let fileUrl = null;
+
+        // 1. Upload cover image if selected
+        if (coverFile) {
+          const coverExt = coverFile.name.split('.').pop();
+          const coverPath = `covers/${Date.now()}_${Math.floor(Math.random() * 1000)}.${coverExt}`;
+          
+          const { data: coverData, error: coverUploadError } = await supabase.storage
+            .from('book-covers')
+            .upload(coverPath, coverFile, {
+              cacheControl: '3600',
+              upsert: false
+            });
+
+          if (coverUploadError) throw new Error("Cover upload failed: " + coverUploadError.message);
+          coverUrl = supabase.storage.from('book-covers').getPublicUrl(coverPath).data.publicUrl;
+        }
+
+        // 2. Obtain UUID
+        const newBookId = crypto.randomUUID ? crypto.randomUUID() : 'b-' + Math.floor(Math.random()*1000000000);
+
+        // 3. Upload book file if digital format
+        if (type === 'digital') {
+          if (!bookFile) throw new Error("Digital book format requires a PDF or EPUB file upload.");
+          
+          const fileExt = bookFile.name.split('.').pop();
+          const filePath = `${newBookId}/${Date.now()}.${fileExt}`;
+
+          const { data: fileData, error: fileUploadError } = await supabase.storage
+            .from('digital-books')
+            .upload(filePath, bookFile, {
+              cacheControl: '3600',
+              upsert: false
+            });
+
+          if (fileUploadError) throw new Error("Digital book file upload failed: " + fileUploadError.message);
+          fileUrl = filePath;
+        }
+
+        // 4. Insert row in books table
+        const { error: dbError } = await supabase
+          .from('books')
+          .insert([
+            {
+              id: newBookId,
+              seller_id: userSession.user.id,
+              title: title,
+              author: author,
+              price: price,
+              book_type: type,
+              stock: stock,
+              description: desc,
+              cover_url: coverUrl,
+              file_url: fileUrl
+            }
+          ]);
+
+        if (dbError) throw new Error("Database insertion failed: " + dbError.message);
+
+        alert("Listing published successfully!");
+        listingForm.reset();
+        listingModal.classList.remove('active');
+        loadListings();
+
+      } catch (err) {
+        console.error("Listing creation failed:", err);
+        alert("Error publishing listing: " + err.message);
+      } finally {
+        listingSubmitBtn.disabled = false;
+        listingSubmitBtn.innerHTML = `<i class="ti ti-upload"></i> Publish Listing`;
+      }
+    });
+
+    // =========================================================================
+    // ADMINISTRATIVE PANEL FUNCTIONS
+    // =========================================================================
+
+    async function loadAdminDashboard() {
+      try {
+        // Load metric counts
+        const { data: ordersData, error: ordersError } = await supabase
+          .from('orders')
+          .select('amount, commission_amount, status');
+
+        if (ordersError) throw ordersError;
+
+        let totalGross = 0;
+        let totalCommissions = 0;
+
+        ordersData.forEach(o => {
+          if (o.status === 'completed') {
+            totalGross += Number(o.amount);
+            totalCommissions += Number(o.commission_amount);
+          }
+        });
+
+        document.getElementById('admin-stat-sales').textContent = formatMWK(totalGross);
+        document.getElementById('admin-stat-commissions').textContent = formatMWK(totalCommissions);
+
+        const { count: booksCount, error: booksError } = await supabase
+          .from('books')
+          .select('*', { count: 'exact', head: true });
+
+        if (booksError) throw booksError;
+        document.getElementById('admin-stat-books').textContent = booksCount || 0;
+
+        const { count: profilesCount, error: profilesError } = await supabase
+          .from('profiles')
+          .select('*', { count: 'exact', head: true });
+
+        if (profilesError) throw profilesError;
+        document.getElementById('admin-stat-users').textContent = profilesCount || 0;
+
+        // Auto trigger subtab payouts loading
+        adminSubtabs.querySelector('button.active').click();
+
+      } catch (err) {
+        console.error("Admin metrics load error:", err);
+        showAlert("Failed to load admin panel stats: " + err.message);
+      }
+    }
+
+    // Sub-view: Load Payout Requests (Admin view)
+    async function loadAdminPayouts() {
+      const listEl = document.getElementById('admin-payouts-list');
+      const tableEl = document.getElementById('admin-payouts-table');
+      const emptyEl = document.getElementById('admin-payouts-empty');
+
+      try {
+        const { data, error } = await supabase
+          .from('payout_requests')
+          .select(`
+            id,
+            amount,
+            payment_method,
+            payment_details,
+            status,
+            created_at,
+            profiles (
+              email
+            )
+          `)
+          .order('created_at', { ascending: false });
+
+        if (error) throw error;
+
+        if (!data || data.length === 0) {
+          tableEl.style.display = 'none';
+          emptyEl.style.display = 'block';
+          return;
+        }
+
+        emptyEl.style.display = 'none';
+        listEl.innerHTML = '';
+
+        data.forEach(p => {
+          const sellerEmail = p.profiles ? p.profiles.email : 'Unknown Seller';
+          const isPending = p.status === 'pending';
+
+          let actionsHtml = '-';
+          if (isPending) {
+            actionsHtml = `
+              <div style="display: flex; gap: 8px;">
+                <button onclick="updatePayoutStatus('${p.id}', 'completed')" class="btn btn-primary btn-sm" style="padding: 6px 12px; font-size: 11px;"><i class="ti ti-check"></i> Approve</button>
+                <button onclick="updatePayoutStatus('${p.id}', 'rejected')" class="btn btn-danger btn-sm" style="padding: 6px 12px; font-size: 11px;"><i class="ti ti-x"></i> Reject</button>
+              </div>
+            `;
+          } else {
+            actionsHtml = `<span style="font-size: 12px; color: var(--color-text-secondary); text-transform: capitalize;">${p.status}</span>`;
+          }
+
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td><strong>${sellerEmail}</strong></td>
+            <td style="font-weight: 700; color: var(--color-primary);">${formatMWK(p.amount)}</td>
+            <td>${p.payment_method}</td>
+            <td style="font-size: 13px; color: var(--color-text-secondary);" title="${p.payment_details}">${p.payment_details}</td>
+            <td><span style="font-weight: 700; text-transform: uppercase; font-size: 11px; color: ${p.status === 'completed' ? 'var(--color-success)' : p.status === 'rejected' ? 'var(--color-error)' : 'var(--color-primary)'};">${p.status}</span></td>
+            <td>${actionsHtml}</td>
+          `;
+          listEl.appendChild(tr);
+        });
+
+        tableEl.style.display = 'block';
+      } catch (err) {
+        console.error("Admin payouts load error:", err);
+        showAlert("Failed to load payout list: " + err.message);
+      }
+    }
+
+    // Admin Payout approval action
+    async function updatePayoutStatus(payoutId, newStatus) {
+      if (!confirm(`Are you sure you want to mark this payout request as ${newStatus}?`)) return;
+
+      try {
+        const { error } = await supabase
+          .from('payout_requests')
+          .update({ status: newStatus })
+          .eq('id', payoutId);
+
+        if (error) throw error;
+        loadAdminPayouts();
+      } catch (err) {
+        console.error("Payout status update fail:", err);
+        alert("Failed to update status: " + err.message);
+      }
+    }
+
+    // Sub-view: Load Platform Users (Admin view)
+    async function loadAdminUsers() {
+      const listEl = document.getElementById('admin-users-list');
+      try {
+        const { data, error } = await supabase
+          .from('profiles')
+          .select('*')
+          .order('created_at', { ascending: false });
+
+        if (error) throw error;
+
+        listEl.innerHTML = '';
+        data.forEach(profile => {
+          const userEmail = profile.email;
+          const waLink = profile.whatsapp 
+            ? `<a href="https://wa.me/${profile.whatsapp.replace('+', '').trim()}" target="_blank" style="color: var(--color-success); font-weight:700;"><i class="ti ti-brand-whatsapp"></i> ${profile.whatsapp}</a>` 
+            : 'No contact';
+          
+          let roleDropdown = `
+            <select class="form-control" style="padding: 4px 8px; width: 120px; font-size: 13px;" onchange="updateUserRole('${profile.id}', this.value)">
+              <option value="buyer" ${profile.role === 'buyer' ? 'selected' : ''}>Buyer</option>
+              <option value="seller" ${profile.role === 'seller' ? 'selected' : ''}>Seller</option>
+              <option value="admin" ${profile.role === 'admin' ? 'selected' : ''}>Admin</option>
+            </select>
+          `;
+
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td><strong>${profile.full_name || 'Anonymous User'}</strong></td>
+            <td>${userEmail}</td>
+            <td>${roleDropdown}</td>
+            <td>${waLink}</td>
+            <td>
+              <button onclick="adminDeleteUser('${profile.id}')" class="btn btn-danger btn-sm" style="padding: 4px 8px; font-size: 11px;"><i class="ti ti-trash"></i> Delete Account</button>
+            </td>
+          `;
+          listEl.appendChild(tr);
+        });
+      } catch (err) {
+        console.error("Admin user directory load fail:", err);
+        showAlert("Failed to load user list: " + err.message);
+      }
+    }
+
+    // Admin Action: Change User Role
+    async function updateUserRole(userId, newRole) {
+      if (userId === userSession.user.id) {
+        alert("You cannot change your own administrative role!");
+        loadAdminUsers();
+        return;
+      }
+
+      if (!confirm(`Are you sure you want to change this user's role to ${newRole}?`)) {
+        loadAdminUsers();
+        return;
+      }
+
+      try {
+        const { error } = await supabase
+          .from('profiles')
+          .update({ role: newRole })
+          .eq('id', userId);
+
+        if (error) throw error;
+        alert("User role updated successfully.");
+        loadAdminUsers();
+      } catch (err) {
+        console.error("User role update fail:", err);
+        alert("Failed to update user role: " + err.message);
+      }
+    }
+
+    // Admin Action: Delete User profile
+    async function adminDeleteUser(userId) {
+      if (userId === userSession.user.id) {
+        alert("You cannot delete your own administrative account!");
+        return;
+      }
+
+      if (!confirm("Are you sure you want to permanently delete this user account? This will cascade delete their listings and orders.")) return;
+
+      try {
+        const { error } = await supabase
+          .from('profiles')
+          .delete()
+          .eq('id', userId);
+
+        if (error) throw error;
+        alert("User profile deleted.");
+        loadAdminUsers();
+      } catch (err) {
+        console.error("Admin delete user fail:", err);
+        alert("Failed to delete user profile: " + err.message);
+      }
+    }
+
+    // Sub-view: Load Book Catalog (Admin view)
+    async function loadAdminBooks() {
+      const listEl = document.getElementById('admin-books-list');
+      try {
+        const { data, error } = await supabase
+          .from('books')
+          .select(`
+            *,
+            profiles (
+              email,
+              full_name
+            )
+          `)
+          .order('created_at', { ascending: false });
+
+        if (error) throw error;
+
+        listEl.innerHTML = '';
+        data.forEach(book => {
+          const sellerName = book.profiles ? book.profiles.full_name : 'Unknown Seller';
+          const isDigital = book.book_type === 'digital';
+          const badgeClass = isDigital ? 'badge-digital' : 'badge-physical';
+          const typeText = isDigital ? 'Digital' : 'Physical';
+
+          const tr = document.createElement('tr');
+          tr.className = 'admin-book-row';
+          tr.innerHTML = `
+            <td>
+              <div style="display:flex; align-items:center; gap: 12px;">
+                ${book.cover_url ? `<img src="${book.cover_url}" style="width:36px; height:45px; object-fit:cover; border-radius: var(--radius-sm); border:1px solid var(--color-border);">` : `<div style="width:36px; height:45px; background-color: var(--color-bg); display:flex; align-items:center; justify-content:center; border-radius: var(--radius-sm); border:1px solid var(--color-border);"><i class="ti ti-book" style="color:var(--color-primary);"></i></div>`}
+                <div>
+                  <a href="book.html?id=${book.id}" target="_blank" style="font-weight:700; color:var(--color-primary);">${book.title}</a>
+                  <span style="display:block; font-size:12px; color:var(--color-text-secondary);">by ${book.author}</span>
+                </div>
+              </div>
+            </td>
+            <td>${sellerName}</td>
+            <td><span class="card-badge ${badgeClass}" style="position:static;">${typeText}</span></td>
+            <td style="font-weight:700;">${formatMWK(book.price)}</td>
+            <td>
+              <button onclick="adminDeleteBook('${book.id}')" class="btn btn-danger btn-sm" style="padding: 4px 8px; font-size: 11px;"><i class="ti ti-trash"></i> Delete</button>
+            </td>
+          `;
+          listEl.appendChild(tr);
+        });
+      } catch (err) {
+        console.error("Admin catalog load error:", err);
+        showAlert("Failed to load catalog directory: " + err.message);
+      }
+    }
+
+    // Admin Action: Delete Book
+    async function adminDeleteBook(bookId) {
+      if (!confirm("Are you sure you want to delete this book listing? This will immediately remove it from the storefront catalog.")) return;
+
+      try {
+        const { error } = await supabase
+          .from('books')
+          .delete()
+          .eq('id', bookId);
+
+        if (error) throw error;
+        alert("Listing deleted successfully.");
+        loadAdminBooks();
+      } catch (err) {
+        console.error("Admin delete book fail:", err);
+        alert("Failed to delete listing: " + err.message);
+      }
+    }
+  </script>
+</body>
+</html>

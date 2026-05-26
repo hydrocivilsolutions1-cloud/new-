@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><base href="https://book-hive.vercel.app/">
+  <title>Authentication - BookHive</title>
+  <!-- Google Fonts -->
+  <link rel="stylesheet" href="styles.css">
+  <!-- Tabler Icons -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css">
+  <!-- Supabase JS Client -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+
+  <header></header>
+
+  <main class="container">
+    <div class="auth-container">
+      <div class="auth-header">
+        <a href="index.html" class="logo" style="justify-content: center;">
+          <i class="ti ti-hive"></i> Book<span class="logo-accent">Hive</span>
+        </a>
+        <h2 id="auth-title">Sign In to BookHive</h2>
+        <p id="auth-subtitle" style="color: var(--color-text-secondary); margin-top: 8px;">Enter your details below</p>
+      </div>
+
+      <!-- Error / Success Alerts -->
+      <div id="alert-box" style="display: none; padding: 12px 16px; border-radius: var(--radius-md); margin-bottom: 20px; font-size: 14px;"></div>
+
+      <form id="auth-form">
+        <!-- Sign Up fields (Hidden by default) -->
+        <div id="signup-fields" style="display: none;">
+          <div class="form-group">
+            <label class="form-label" for="full-name">Full Name</label>
+            <input class="form-control" type="text" id="full-name" placeholder="John Doe">
+          </div>
+          
+          <div class="form-group">
+            <label class="form-label" for="whatsapp-num">WhatsApp Number</label>
+            <input class="form-control" type="tel" id="whatsapp-num" placeholder="+265 888 123 456">
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="user-role">I want to...</label>
+            <select class="form-control" id="user-role">
+              <option value="buyer">Buy Books</option>
+              <option value="seller">Sell Books (Open Registration)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="email">Email Address</label>
+          <input class="form-control" type="email" id="email" required placeholder="name@example.com">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="password">Password</label>
+          <input class="form-control" type="password" id="password" required placeholder="••••••••">
+        </div>
+
+        <button type="submit" id="submit-btn" class="btn btn-primary" style="width: 100%; margin-top: 10px; height: 48px;">
+          Sign In
+        </button>
+      </form>
+
+      <div class="auth-toggle">
+        <span id="toggle-msg">Don't have an account?</span>
+        <button id="toggle-btn" class="btn btn-secondary btn-text" style="font-weight: 700;">Sign Up</button>
+      </div>
+    </div>
+  </main>
+
+  <footer></footer>
+
+  <!-- Common JS Utilities -->
+  <script src="app.js"></script>
+  <script>
+    // State management for Auth form
+    let isSignUpMode = false;
+
+    // Elements
+    const authTitle = document.getElementById('auth-title');
+    const authSubtitle = document.getElementById('auth-subtitle');
+    const signupFields = document.getElementById('signup-fields');
+    const submitBtn = document.getElementById('submit-btn');
+    const toggleMsg = document.getElementById('toggle-msg');
+    const toggleBtn = document.getElementById('toggle-btn');
+    const authForm = document.getElementById('auth-form');
+    const alertBox = document.getElementById('alert-box');
+
+    const fullNameInput = document.getElementById('full-name');
+    const whatsappInput = document.getElementById('whatsapp-num');
+    const roleInput = document.getElementById('user-role');
+    const emailInput = document.getElementById('email');
+    const passwordInput = document.getElementById('password');
+
+    // Parse URL parameters to check mode
+    window.addEventListener('DOMContentLoaded', () => {
+      const urlParams = new URLSearchParams(window.location.search);
+      const mode = urlParams.get('mode');
+      const role = urlParams.get('role');
+
+      if (mode === 'signup') {
+        toggleToSignUp();
+      } else {
+        toggleToSignIn();
+      }
+
+      if (role === 'seller') {
+        roleInput.value = 'seller';
+      }
+
+      renderHeaderFooter('auth');
+    });
+
+    // Toggle Modes
+    toggleBtn.addEventListener('click', () => {
+      if (isSignUpMode) {
+        toggleToSignIn();
+      } else {
+        toggleToSignUp();
+      }
+    });
+
+    function showAlert(message, type = 'error') {
+      alertBox.textContent = message;
+      alertBox.style.display = 'block';
+      if (type === 'error') {
+        alertBox.style.backgroundColor = 'rgba(244, 63, 94, 0.15)';
+        alertBox.style.border = '1px solid var(--color-error)';
+        alertBox.style.color = 'var(--color-error)';
+      } else {
+        alertBox.style.backgroundColor = 'rgba(16, 185, 129, 0.15)';
+        alertBox.style.border = '1px solid var(--color-success)';
+        alertBox.style.color = 'var(--color-success)';
+      }
+    }
+
+    function hideAlert() {
+      alertBox.style.display = 'none';
+    }
+
+    function toggleToSignUp() {
+      isSignUpMode = true;
+      authTitle.textContent = "Create an Account";
+      authSubtitle.textContent = "Join BookHive to start buying or selling books";
+      signupFields.style.display = "block";
+      fullNameInput.required = true;
+      submitBtn.textContent = "Sign Up";
+      toggleMsg.textContent = "Already have an account?";
+      toggleBtn.textContent = "Sign In";
+      hideAlert();
+    }
+
+    function toggleToSignIn() {
+      isSignUpMode = false;
+      authTitle.textContent = "Sign In to BookHive";
+      authSubtitle.textContent = "Enter your details below";
+      signupFields.style.display = "none";
+      fullNameInput.required = false;
+      submitBtn.textContent = "Sign In";
+      toggleMsg.textContent = "Don't have an account?";
+      toggleBtn.textContent = "Sign Up";
+      hideAlert();
+    }
+
+    // Submit Auth Form
+    authForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      hideAlert();
+      submitBtn.disabled = true;
+      const initialText = submitBtn.textContent;
+      submitBtn.textContent = isSignUpMode ? "Registering..." : "Signing in...";
+
+      const email = emailInput.value;
+      const password = passwordInput.value;
+
+      try {
+        if (isSignUpMode) {
+          const fullName = fullNameInput.value;
+          const whatsapp = whatsappInput.value;
+          const role = roleInput.value;
+
+          // 1. Sign up user via Supabase Auth
+          const { data, error } = await supabase.auth.signUp({
+            email: email,
+            password: password,
+          });
+
+          if (error) throw error;
+
+          if (data && data.user) {
+            // 2. Insert corresponding profile
+            const { error: profileError } = await supabase
+              .from('profiles')
+              .insert([
+                {
+                  id: data.user.id,
+                  email: email,
+                  full_name: fullName,
+                  role: role,
+                  whatsapp: whatsapp
+                }
+              ]);
+
+            if (profileError) {
+              console.error("Error creating user profile:", profileError);
+              showAlert("Auth succeeded but profile creation failed: " + profileError.message);
+              submitBtn.disabled = false;
+              submitBtn.textContent = initialText;
+              return;
+            }
+
+            showAlert("Registration successful! You can now log in or check your email verification.", "success");
+            setTimeout(() => {
+              toggleToSignIn();
+              emailInput.value = email;
+              passwordInput.value = "";
+            }, 2000);
+          }
+        } else {
+          // Sign In
+          const { data, error } = await supabase.auth.signInWithPassword({
+            email: email,
+            password: password,
+          });
+
+          if (error) throw error;
+
+          showAlert("Login successful! Redirecting...", "success");
+          setTimeout(() => {
+            // Check role and redirect
+            getCurrentUser().then(sessionData => {
+              if (sessionData && sessionData.profile && sessionData.profile.role === 'seller') {
+                window.location.href = "dashboard.html";
+              } else {
+                window.location.href = "index.html";
+              }
+            });
+          }, 1000);
+        }
+      } catch (err) {
+        console.error("Authentication action failed:", err);
+        showAlert(err.message || "An unexpected error occurred.");
+      } finally {
+        submitBtn.disabled = false;
+        if (!isSignUpMode) submitBtn.textContent = "Sign In";
+      }
+    });
+  </script>
+</body>
+</html>
